@@ -548,6 +548,7 @@ export default function App() {
   });
   const [showThemePopover, setShowThemePopover] = useState<boolean>(false);
   const [activeSubmodule, setActiveSubmodule] = useState<SubmoduleId>('dash_kpis');
+  const [homeViewMode, setHomeViewMode] = useState<'tiles' | 'summary'>('tiles');
   const [expandedModules, setExpandedModules] = useState<Record<string, boolean>>({
     mod_dashboard: false,
     mod_appointments: false,
@@ -954,6 +955,16 @@ export default function App() {
 
   const isSubmoduleAllowed = (subId: SubmoduleId): boolean => {
     if (subId.startsWith('dash_')) return true;
+    if (subId === 'cli_calendar_view' || subId === 'cli_appointments') {
+      return (
+        hasPermission('appointments_view') ||
+        hasPermission('appointments_create') ||
+        hasPermission('appointments_edit') ||
+        hasPermission('clinic_view') ||
+        hasPermission('clinic_create') ||
+        hasPermission('clinic_edit')
+      );
+    }
     if (subId.startsWith('app_')) return hasPermission('appointments_view') || hasPermission('clinic_view') || hasPermission('clinic_create');
     if (subId.startsWith('cli_')) return hasPermission('clinic_view') || hasPermission('clinic_create') || hasPermission('clinic_edit');
     if (subId.startsWith('inv_')) return hasPermission('inventory_view') || hasPermission('inventory_create') || hasPermission('inventory_edit');
@@ -2724,41 +2735,376 @@ export default function App() {
           ) : (
             <>
           {/* =========================================================
-              1. DASHBOARD GENERAL (EXACTO A LA IMAGEN 3 DE REFERENCIA)
+              1. INICIO: FICHAS DE ACCESO POR ROL + RESUMEN OPERATIVO
              ========================================================= */}
-          {activeSubmodule === 'dash_kpis' && dashboardData && (
+          {activeSubmodule === 'dash_kpis' && (() => {
+            const currentRoleLabel =
+              rolesList.find((r) => (r.code || '').toLowerCase() === (currentUser?.role || '').toLowerCase())?.name ||
+              currentUser?.role ||
+              'Administrador';
+            const expiringCount = dashboardData?.expiring_lots?.length ?? 0;
+            const lowStockCount = dashboardData?.low_stock_products?.length ?? 0;
+            const openCashCount = filteredCashRegisters.filter((c) => c.status === 'open').length;
+            const activeProductsCount = products.filter((p) => p.type === 'product').length;
+            const activeServicesCount = products.filter((p) => p.type === 'service').length;
+
+            const homeTileSections: {
+              id: string;
+              title: string;
+              tiles: {
+                key: string;
+                subId: SubmoduleId;
+                title: string;
+                subtitle: string;
+                icon: any;
+                colorClass: string;
+                badge?: string;
+              }[];
+            }[] = [
+              {
+                id: 'sec_pos',
+                title: 'Vender y Caja',
+                tiles: [
+                  {
+                    key: 'tile_pos_terminal',
+                    subId: 'pos_terminal',
+                    title: 'Punto de venta',
+                    subtitle: 'Cobra a tus clientes en Efectivo, QR o Tarjeta',
+                    icon: ShoppingCart,
+                    colorClass: 'bg-purple-600 hover:bg-purple-700 shadow-purple-600/20',
+                  },
+                  {
+                    key: 'tile_pos_sales',
+                    subId: 'pos_sales',
+                    title: 'Ver lista de ventas',
+                    subtitle: `${filteredSales.length} comprobante(s) y recibos emitidos`,
+                    icon: Receipt,
+                    colorClass: 'bg-orange-500 hover:bg-orange-600 shadow-orange-500/20',
+                  },
+                  {
+                    key: 'tile_pos_cash',
+                    subId: 'pos_cash',
+                    title: 'Mi caja / Arqueos',
+                    subtitle: openCashCount > 0 ? `${openCashCount} caja(s) abierta(s) ahora` : 'Abre o cierra tu turno de caja',
+                    icon: Wallet,
+                    colorClass: 'bg-emerald-600 hover:bg-emerald-700 shadow-emerald-600/20',
+                  },
+                  {
+                    key: 'tile_pos_movements',
+                    subId: 'pos_cash_movements',
+                    title: 'Ingresos y Egresos',
+                    subtitle: `${filteredCashMovements.length} movimiento(s) y gastos de caja`,
+                    icon: ArrowLeftRight,
+                    colorClass: 'bg-rose-500 hover:bg-rose-600 shadow-rose-500/20',
+                  },
+                ],
+              },
+              {
+                id: 'sec_clinic',
+                title: 'Agenda y Atención Clínica',
+                tiles: [
+                  {
+                    key: 'tile_cli_calendar',
+                    subId: 'cli_calendar_view',
+                    title: 'Calendario Visual',
+                    subtitle: 'Programación de cirugías, vacunas y turnos',
+                    icon: Calendar,
+                    colorClass: 'bg-indigo-600 hover:bg-indigo-700 shadow-indigo-600/20',
+                  },
+                  {
+                    key: 'tile_cli_appointments',
+                    subId: 'cli_appointments',
+                    title: 'Agenda y Turnos',
+                    subtitle: `${filteredAppointments.length} cita(s) registrada(s)`,
+                    icon: ClipboardCheck,
+                    colorClass: 'bg-teal-600 hover:bg-teal-700 shadow-teal-600/20',
+                  },
+                  {
+                    key: 'tile_cli_consultations',
+                    subId: 'cli_consultations',
+                    title: 'Consultas & SOAP',
+                    subtitle: `${filteredConsultations.length} historia(s) y recetas médicas`,
+                    icon: Stethoscope,
+                    colorClass: 'bg-violet-600 hover:bg-violet-700 shadow-violet-600/20',
+                  },
+                  {
+                    key: 'tile_cli_pets',
+                    subId: 'cli_pets',
+                    title: 'Pacientes (Mascotas)',
+                    subtitle: `${pets.length} mascota(s) con ficha clínica`,
+                    icon: PawPrint,
+                    colorClass: 'bg-pink-600 hover:bg-pink-700 shadow-pink-600/20',
+                  },
+                  {
+                    key: 'tile_cli_clients',
+                    subId: 'cli_clients',
+                    title: 'Propietarios (Clientes)',
+                    subtitle: `${clients.length} tutor(es) para facturación y citas`,
+                    icon: Users,
+                    colorClass: 'bg-cyan-600 hover:bg-cyan-700 shadow-cyan-600/20',
+                  },
+                ],
+              },
+              {
+                id: 'sec_inventory',
+                title: 'Productos e Inventario',
+                tiles: [
+                  {
+                    key: 'tile_inv_stocks',
+                    subId: 'inv_stocks',
+                    title: 'Existencias por Almacén',
+                    subtitle: `${filteredWarehouseStocks.length} lote(s) disponibles y costo CPP`,
+                    icon: WarehouseIcon,
+                    colorClass: 'bg-sky-500 hover:bg-sky-600 shadow-sky-500/20',
+                  },
+                  {
+                    key: 'tile_inv_expiring',
+                    subId: 'inv_stocks',
+                    title: 'Por vencer / Alertas',
+                    subtitle: `${expiringCount} por vencer · ${lowStockCount} stock bajo`,
+                    icon: AlertTriangle,
+                    colorClass: 'bg-amber-500 hover:bg-amber-600 shadow-amber-500/20',
+                    badge: expiringCount > 0 ? `${expiringCount} alerta(s)` : undefined,
+                  },
+                  {
+                    key: 'tile_inv_transfers',
+                    subId: 'inv_transfers',
+                    title: 'Traspasos entre Sedes',
+                    subtitle: `${transfers.length} envío(s) FEFO entre almacenes`,
+                    icon: ArrowLeftRight,
+                    colorClass: 'bg-teal-600 hover:bg-teal-700 shadow-teal-600/20',
+                  },
+                  {
+                    key: 'tile_inv_kardex',
+                    subId: 'inv_kardex',
+                    title: 'Kardex Valorizado',
+                    subtitle: `${filteredKardex.length} entrada(s) y salida(s) en Bs.`,
+                    icon: History,
+                    colorClass: 'bg-blue-600 hover:bg-blue-700 shadow-blue-600/20',
+                  },
+                  {
+                    key: 'tile_cat_products',
+                    subId: 'cat_products',
+                    title: 'Lista de Productos',
+                    subtitle: `${activeProductsCount} fármacos, fotos y precios`,
+                    icon: Package,
+                    colorClass: 'bg-fuchsia-600 hover:bg-fuchsia-700 shadow-fuchsia-600/20',
+                  },
+                  {
+                    key: 'tile_cat_services',
+                    subId: 'cat_services',
+                    title: 'Servicios Clínicos',
+                    subtitle: `${activeServicesCount} consultas, cirugías y estética`,
+                    icon: Activity,
+                    colorClass: 'bg-indigo-500 hover:bg-indigo-600 shadow-indigo-500/20',
+                  },
+                  {
+                    key: 'tile_cat_categories',
+                    subId: 'cat_categories',
+                    title: 'Categorías',
+                    subtitle: `${categories.length} clasificación(es) activas`,
+                    icon: Tags,
+                    colorClass: 'bg-violet-500 hover:bg-violet-600 shadow-violet-500/20',
+                  },
+                ],
+              },
+              {
+                id: 'sec_purchases',
+                title: 'Compras y Proveedores',
+                tiles: [
+                  {
+                    key: 'tile_pur_entries',
+                    subId: 'pur_entries',
+                    title: 'Recepción de Compras',
+                    subtitle: `${filteredPurchaseEntries.length} ingreso(s) de lote y costo CPP`,
+                    icon: Truck,
+                    colorClass: 'bg-orange-600 hover:bg-orange-700 shadow-orange-600/20',
+                  },
+                  {
+                    key: 'tile_pur_suppliers',
+                    subId: 'pur_suppliers',
+                    title: 'Proveedores',
+                    subtitle: `${suppliers.length} laboratorio(s) e importadoras`,
+                    icon: UserCheck,
+                    colorClass: 'bg-emerald-700 hover:bg-emerald-800 shadow-emerald-700/20',
+                  },
+                ],
+              },
+              {
+                id: 'sec_admin',
+                title: 'Administración y Sucursales',
+                tiles: [
+                  {
+                    key: 'tile_org_branches',
+                    subId: 'org_branches',
+                    title: 'Sucursales',
+                    subtitle: `${branches.length} sede(s) activas en la red`,
+                    icon: Building2,
+                    colorClass: 'bg-slate-700 hover:bg-slate-800 shadow-slate-700/20',
+                  },
+                  {
+                    key: 'tile_org_warehouses',
+                    subId: 'org_warehouses',
+                    title: 'Almacenes',
+                    subtitle: `${filteredWarehouses.length} depósito(s) y farmacias`,
+                    icon: Layers,
+                    colorClass: 'bg-cyan-700 hover:bg-cyan-800 shadow-cyan-700/20',
+                  },
+                  {
+                    key: 'tile_org_users',
+                    subId: 'org_users',
+                    title: 'Usuarios y Sedes',
+                    subtitle: `${usersList.length} colaborador(es) registrados`,
+                    icon: Users,
+                    colorClass: 'bg-blue-700 hover:bg-blue-800 shadow-blue-700/20',
+                  },
+                  {
+                    key: 'tile_org_roles',
+                    subId: 'org_roles',
+                    title: 'Roles y Permisos',
+                    subtitle: `${rolesList.length} perfil(es) de autorización`,
+                    icon: ShieldCheck,
+                    colorClass: 'bg-indigo-700 hover:bg-indigo-800 shadow-indigo-700/20',
+                  },
+                ],
+              },
+            ];
+
+            const visibleSections = homeTileSections
+              .map((sec) => ({
+                ...sec,
+                tiles: sec.tiles.filter((t) => isSubmoduleAllowed(t.subId)),
+              }))
+              .filter((sec) => sec.tiles.length > 0);
+
+            return (
             <div className="space-y-6">
-              {/* Saludo y título estilo Imagen 3 */}
-              <div className="flex flex-wrap items-center justify-between gap-4">
+              {/* Encabezado limpio estilo Launcher */}
+              <div className="flex flex-wrap items-center justify-between gap-4 pb-4 border-b border-slate-200/80 dark:border-slate-800">
                 <div>
-                  <h2 className="text-2xl font-bold text-slate-900 dark:text-white flex items-center gap-2.5">
-                    <div className="w-8 h-8 rounded-lg bg-teal-50 dark:bg-teal-950/70 text-[#0d828a] flex items-center justify-center font-bold">
+                  <h2 className="text-2xl font-bold text-slate-900 dark:text-white flex items-center gap-3">
+                    <div className="w-9 h-9 rounded-xl bg-teal-50 dark:bg-teal-950/70 text-[#0d828a] flex items-center justify-center font-bold border border-teal-100 dark:border-teal-900/60">
                       <LayoutDashboard className="w-5 h-5" />
                     </div>
-                    Inicio
+                    <span>Hola, {currentUser?.name || 'Administrador'}</span>
+                    <span className="text-xs font-semibold px-2.5 py-1 rounded-full bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 border border-slate-200/80 dark:border-slate-700">
+                      {currentRoleLabel}
+                    </span>
                   </h2>
-                  <p className="text-sm text-slate-500 dark:text-slate-400 mt-1">
-                    Hola, {currentUser?.name || 'Administrador Deptos (DEMO)'}. {activeBranchObj ? `Sucursal activa: ${activeBranchObj.name}` : 'Todas tus sucursales.'}
+                  <p className="text-sm text-slate-500 dark:text-slate-400 mt-1.5">
+                    ¿Qué quieres hacer? Elige una opción según tus permisos.{' '}
+                    <span className="text-slate-400">
+                      ({activeBranchObj ? `Sucursal activa: ${activeBranchObj.name}` : 'Todas tus sucursales'})
+                    </span>
                   </p>
                 </div>
 
-                <div className="flex items-center gap-3">
+                {/* Selector entre Fichas de Acceso Rápido y Resumen Operativo */}
+                <div className="flex items-center gap-1.5 bg-slate-100 dark:bg-slate-800/80 p-1 rounded-xl border border-slate-200/80 dark:border-slate-700">
                   <button
                     type="button"
-                    onClick={() => openModal('appointment')}
-                    className="px-4 py-2.5 rounded-xl bg-[#0d828a] hover:bg-[#0b6e75] text-white font-semibold text-sm flex items-center gap-2 shadow-sm transition"
+                    onClick={() => setHomeViewMode('tiles')}
+                    className={`px-3.5 py-2 rounded-lg text-xs font-semibold flex items-center gap-1.5 transition ${
+                      homeViewMode === 'tiles'
+                        ? 'bg-white dark:bg-slate-900 text-[#0d828a] dark:text-teal-400 shadow-xs'
+                        : 'text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white'
+                    }`}
                   >
-                    <Plus className="w-4 h-4" /> Nueva cita
+                    <LayoutDashboard className="w-3.5 h-3.5" />
+                    Fichas de Acceso
                   </button>
                   <button
                     type="button"
-                    onClick={() => setActiveSubmodule('pos_terminal')}
-                    className="px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-semibold text-sm flex items-center gap-2 shadow-sm transition"
+                    onClick={() => setHomeViewMode('summary')}
+                    className={`px-3.5 py-2 rounded-lg text-xs font-semibold flex items-center gap-1.5 transition ${
+                      homeViewMode === 'summary'
+                        ? 'bg-white dark:bg-slate-900 text-[#0d828a] dark:text-teal-400 shadow-xs'
+                        : 'text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white'
+                    }`}
                   >
-                    <ShoppingCart className="w-4 h-4" /> Cobrar POS
+                    <Activity className="w-3.5 h-3.5" />
+                    Resumen Operativo
                   </button>
                 </div>
               </div>
+
+              {homeViewMode === 'tiles' ? (
+                <div className="space-y-7">
+                  {visibleSections.length === 0 ? (
+                    <div className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-10 text-center">
+                      <Lock className="w-10 h-10 text-slate-300 mx-auto mb-3" />
+                      <div className="font-bold text-slate-700 dark:text-slate-200">Sin módulos asignados</div>
+                      <p className="text-xs text-slate-400 mt-1">
+                        Tu rol actual aún no tiene módulos habilitados. Solicita acceso al Administrador.
+                      </p>
+                    </div>
+                  ) : (
+                    visibleSections.map((section) => (
+                      <div key={section.id} className="space-y-3">
+                        <h3 className="text-sm font-bold text-slate-600 dark:text-slate-300 tracking-wide">
+                          {section.title}
+                        </h3>
+                        <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4">
+                          {section.tiles.map((tile) => {
+                            const TileIcon = tile.icon;
+                            return (
+                              <button
+                                key={tile.key}
+                                type="button"
+                                onClick={() => {
+                                  setActiveSubmodule(tile.subId);
+                                  setTableSearch('');
+                                }}
+                                className={`group relative ${tile.colorClass} text-white rounded-2xl p-6 min-h-[152px] flex flex-col items-center justify-center text-center shadow-sm hover:shadow-lg hover:-translate-y-0.5 active:translate-y-0 transition-all duration-150 cursor-pointer overflow-hidden`}
+                              >
+                                {tile.badge && (
+                                  <span className="absolute top-3 right-3 px-2 py-0.5 rounded-full bg-white/20 backdrop-blur-xs text-[10px] font-bold tracking-wide">
+                                    {tile.badge}
+                                  </span>
+                                )}
+                                <div className="w-12 h-12 rounded-2xl bg-white/15 group-hover:bg-white/25 flex items-center justify-center mb-3 transition">
+                                  <TileIcon className="w-6 h-6 text-white" />
+                                </div>
+                                <div className="font-bold text-base leading-snug">
+                                  {tile.title}
+                                </div>
+                                <div className="text-xs text-white/85 mt-1 leading-relaxed max-w-[230px]">
+                                  {tile.subtitle}
+                                </div>
+                              </button>
+                            );
+                          })}
+                        </div>
+                      </div>
+                    ))
+                  )}
+                </div>
+              ) : (
+                dashboardData && (
+                  <div className="space-y-6">
+                    {/* Botones de acción rápida filtrados por rol */}
+                    {(isSubmoduleAllowed('cli_appointments') || isSubmoduleAllowed('pos_terminal')) && (
+                      <div className="flex flex-wrap items-center justify-end gap-3">
+                        {isSubmoduleAllowed('cli_appointments') && (
+                          <button
+                            type="button"
+                            onClick={() => openModal('appointment')}
+                            className="px-4 py-2.5 rounded-xl bg-[#0d828a] hover:bg-[#0b6e75] text-white font-semibold text-sm flex items-center gap-2 shadow-sm transition"
+                          >
+                            <Plus className="w-4 h-4" /> Nueva cita
+                          </button>
+                        )}
+                        {isSubmoduleAllowed('pos_terminal') && (
+                          <button
+                            type="button"
+                            onClick={() => setActiveSubmodule('pos_terminal')}
+                            className="px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-semibold text-sm flex items-center gap-2 shadow-sm transition"
+                          >
+                            <ShoppingCart className="w-4 h-4" /> Cobrar POS
+                          </button>
+                        )}
+                      </div>
+                    )}
 
               {/* 4 Tarjetas de Métricas idénticas a la imagen 3 */}
               <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
@@ -2997,7 +3343,11 @@ export default function App() {
                 </div>
               </div>
             </div>
-          )}
+                )
+              )}
+            </div>
+            );
+          })()}
 
           {/* =========================================================
               2.1. CALENDARIO VISUAL DE ATENCIONES Y CIRUGÍAS (MODERNO E INTERACTIVO)
