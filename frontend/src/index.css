@@ -1,0 +1,182 @@
+@import "tailwindcss";
+
+@custom-variant dark (&:where(.dark, .dark *));
+
+:root {
+  --primary-color: #0d828a;
+  --primary-color-hover: #0b6e75;
+}
+
+/* Soporte dinámico para Color Primario reactivo en todo el sistema */
+[class*="bg-[#0d828a]"],
+[class*="bg-[#14939b]"],
+[class*="bg-[#169aa3]"],
+.bg-\[\#0d828a\],
+.bg-\[\#14939b\],
+.bg-\[\#169aa3\] {
+  background-color: var(--primary-color) !important;
+}
+
+[class*="text-[#0d828a]"],
+[class*="text-[#14939b]"],
+[class*="text-[#169aa3]"],
+.text-\[\#0d828a\],
+.text-\[\#14939b\],
+.text-\[\#169aa3\] {
+  color: var(--primary-color) !important;
+}
+
+[class*="border-[#0d828a]"],
+[class*="border-[#14939b]"],
+[class*="border-[#169aa3]"],
+.border-\[\#0d828a\],
+.border-\[\#14939b\],
+.border-\[\#169aa3\] {
+  border-color: var(--primary-color) !important;
+}
+
+[class*="focus:border-[#0d828a]"]:focus,
+.focus\:border-\[\#0d828a\]:focus {
+  border-color: var(--primary-color) !important;
+}
+
+[class*="focus:ring-[#0d828a]"]:focus,
+.focus\:ring-\[\#0d828a\]:focus {
+  --tw-ring-color: var(--primary-color) !important;
+}
+
+[class*="hover:border-[#0d828a]"]:hover,
+.hover\:border-\[\#0d828a\]:hover {
+  border-color: var(--primary-color) !important;
+}
+
+[class*="hover:bg-[#0b6e75]"]:hover,
+.hover\:bg-\[\#0b6e75\]:hover {
+  filter: brightness(0.9);
+}
+
+[class*="hover:text-[#0d828a]"]:hover,
+.hover\:text-\[\#0d828a\]:hover {
+  color: var(--primary-color) !important;
+}
+
+@layer base {
+  html {
+    font-size: 15.5px;
+  }
+
+  body {
+    font-family: 'Inter', system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+    background-color: #f8fafc;
+    color: #1e293b;
+    margin: 0;
+    -webkit-font-smoothing: antialiased;
+    transition: background-color 0.2s ease, color 0.2s ease;
+  }
+
+  /* Mejora de legibilidad global de tablas e inputs */
+  table {
+    font-size: 0.9375rem; /* ~14.5px */
+  }
+  th {
+    font-size: 0.8125rem; /* ~12.5px */
+  }
+
+  /* Modo Oscuro idéntico al sistema de referencia (Slate Blue de alto contraste) */
+  html.dark body {
+    background-color: #0b132b !important;
+    color: #f8fafc !important;
+  }
+
+  /* Textos nítidos y legibles en modo oscuro */
+  html.dark .text-slate-900,
+  html.dark .text-slate-800 {
+    color: #ffffff !important;
+  }
+
+  html.dark .text-slate-700 {
+    color: #f1f5f9 !important;
+  }
+
+  html.dark .text-slate-600 {
+    color: #cbd5e1 !important;
+  }
+
+  html.dark .text-slate-500 {
+    color: #94a3b8 !important;
+  }
+
+  html.dark .text-slate-400 {
+    color: #94a3b8 !important;
+  }
+
+  /* Superficies de tarjetas, modales y tablas en modo oscuro */
+  html.dark .bg-white {
+    background-color: #151e34 !important;
+    border-color: #263352 !important;
+  }
+
+  html.dark .bg-slate-50,
+  html.dark .bg-slate-100 {
+    background-color: #0d1527 !important;
+    border-color: #263352 !important;
+  }
+
+  html.dark .border-slate-200,
+  html.dark .border-slate-100,
+  html.dark .border-slate-200\/60,
+  html.dark .border-slate-200\/70,
+  html.dark .border-slate-200\/80,
+  html.dark .border-slate-200\/90 {
+    border-color: #263352 !important;
+  }
+
+  html.dark .divide-slate-100,
+  html.dark .divide-slate-200 {
+    border-color: #263352 !important;
+  }
+
+  /* Inputs, selects y campos de formulario en modo oscuro */
+  html.dark input,
+  html.dark select,
+  html.dark textarea {
+    background-color: #0d1527 !important;
+    border-color: #263352 !important;
+    color: #ffffff !important;
+  }
+
+  html.dark input::placeholder {
+    color: #64748b !important;
+  }
+
+  /* Filas de tabla hover en modo oscuro */
+  html.dark tr:hover td {
+    background-color: rgba(38, 51, 82, 0.4) !important;
+  }
+
+  /* Scrollbars estilizados */
+  ::-webkit-scrollbar {
+    width: 6px;
+    height: 6px;
+  }
+  ::-webkit-scrollbar-track {
+    background: #f1f5f9;
+  }
+  ::-webkit-scrollbar-thumb {
+    background: #cbd5e1;
+    border-radius: 9999px;
+  }
+  ::-webkit-scrollbar-thumb:hover {
+    background: #94a3b8;
+  }
+
+  html.dark ::-webkit-scrollbar-track {
+    background: #0b132b;
+  }
+  html.dark ::-webkit-scrollbar-thumb {
+    background: #263352;
+  }
+  html.dark ::-webkit-scrollbar-thumb:hover {
+    background: #3b4d75;
+  }
+}
