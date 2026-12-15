@@ -1,6 +1,7 @@
 import React, { useEffect, useState, useCallback, useMemo } from 'react';
 import QRCode from 'qrcode';
 import { apiRequest } from './api';
+import { ReportsModule, type ReportSubmoduleId } from './ReportsModule';
 import {
   Building2,
   Warehouse as WarehouseIcon,
@@ -65,7 +66,9 @@ import {
   ChevronsLeft,
   ChevronsRight,
   Scissors,
-  Activity
+  Activity,
+  BarChart3,
+  TrendingUp
 } from 'lucide-react';
 
 // Función para comprimir imágenes en el navegador antes de guardar (HTML5 Canvas)
@@ -120,6 +123,11 @@ export type SubmoduleId =
   | 'cat_products'
   | 'cat_services'
   | 'cat_categories'
+  | 'rep_sales'
+  | 'rep_profitability'
+  | 'rep_purchases'
+  | 'rep_inventory'
+  | 'rep_cash'
   | 'org_branches'
   | 'org_warehouses'
   | 'org_users'
@@ -300,6 +308,43 @@ const MODULE_GROUPS: ModuleGroup[] = [
     ],
   },
   {
+    id: 'mod_reports',
+    label: 'Reportes',
+    icon: BarChart3,
+    submodules: [
+      {
+        id: 'rep_sales',
+        label: 'Ventas',
+        description: 'Gráficos de ventas netas, costo y utilidad bruta por período',
+        icon: TrendingUp,
+      },
+      {
+        id: 'rep_profitability',
+        label: 'Rentabilidad',
+        description: 'Márgenes por producto, servicio y utilidad neta estimada',
+        icon: DollarSign,
+      },
+      {
+        id: 'rep_purchases',
+        label: 'Compras',
+        description: 'Inversión a proveedores por período y laboratorio',
+        icon: Truck,
+      },
+      {
+        id: 'rep_inventory',
+        label: 'Inventario',
+        description: 'Valorización CPP por almacén y semáforo de vencimientos FEFO',
+        icon: Layers,
+      },
+      {
+        id: 'rep_cash',
+        label: 'Caja',
+        description: 'Flujo comparativo de ingresos, egresos y arqueos de caja',
+        icon: Wallet,
+      },
+    ],
+  },
+  {
     id: 'mod_organization',
     label: 'Configuración & Sucursales',
     icon: Building2,
@@ -406,6 +451,16 @@ export const PERMISSION_MODULES: PermissionModule[] = [
       { id: 'catalog_create', action: 'create', label: 'Crear', description: 'Registrar fármacos o tarifas' },
       { id: 'catalog_edit', action: 'edit', label: 'Editar', description: 'Modificar precios y costos' },
       { id: 'catalog_delete', action: 'delete', label: 'Eliminar', description: 'Dar de baja productos o servicios' },
+    ],
+  },
+  {
+    id: 'reports',
+    name: 'Reportes & Analítica Gráfica',
+    icon: BarChart3,
+    description: 'Gráficos comparativos de ventas, rentabilidad, compras, inventario y caja',
+    actions: [
+      { id: 'reports_view', action: 'view', label: 'Ver / Acceso', description: 'Visualizar gráficos y métricas gerenciales' },
+      { id: 'reports_export', action: 'create', label: 'Exportar / Imprimir', description: 'Descargar reportes en CSV o imprimir' },
     ],
   },
   {
@@ -557,6 +612,7 @@ export default function App() {
     mod_purchases: false,
     mod_pos: false,
     mod_catalog: false,
+    mod_reports: false,
     mod_organization: false,
   });
 
@@ -949,6 +1005,7 @@ export default function App() {
     if (groupId === 'mod_purchases') return hasPermission('purchases_view') || hasPermission('purchases_create') || hasPermission('purchases_edit');
     if (groupId === 'mod_pos') return hasPermission('pos_view') || hasPermission('pos_sell') || hasPermission('pos_edit');
     if (groupId === 'mod_catalog') return hasPermission('catalog_view') || hasPermission('catalog_create') || hasPermission('catalog_edit') || hasPermission('inventory_view') || hasPermission('pos_view');
+    if (groupId === 'mod_reports') return hasPermission('reports_view') || hasPermission('reports_export');
     if (groupId === 'mod_organization') return hasPermission('settings_manage') || hasPermission('settings_view') || hasPermission('settings_create');
     return true;
   };
@@ -971,6 +1028,7 @@ export default function App() {
     if (subId.startsWith('pur_')) return hasPermission('purchases_view') || hasPermission('purchases_create') || hasPermission('purchases_edit');
     if (subId.startsWith('pos_')) return hasPermission('pos_view') || hasPermission('pos_sell') || hasPermission('pos_edit');
     if (subId.startsWith('cat_')) return hasPermission('catalog_view') || hasPermission('catalog_create') || hasPermission('catalog_edit') || hasPermission('inventory_view') || hasPermission('pos_view');
+    if (subId.startsWith('rep_')) return hasPermission('reports_view') || hasPermission('reports_export');
     if (subId.startsWith('org_')) return hasPermission('settings_manage') || hasPermission('settings_view') || hasPermission('settings_create');
     return true;
   };
@@ -2927,6 +2985,52 @@ export default function App() {
                     subtitle: `${suppliers.length} laboratorio(s) e importadoras`,
                     icon: UserCheck,
                     colorClass: 'bg-emerald-700 hover:bg-emerald-800 shadow-emerald-700/20',
+                  },
+                ],
+              },
+              {
+                id: 'sec_reports',
+                title: 'Reportes y Analítica Gráfica',
+                tiles: [
+                  {
+                    key: 'tile_rep_sales',
+                    subId: 'rep_sales',
+                    title: 'Reporte de Ventas',
+                    subtitle: 'Gráficos de ventas netas vs utilidad bruta',
+                    icon: TrendingUp,
+                    colorClass: 'bg-blue-600 hover:bg-blue-700 shadow-blue-600/20',
+                  },
+                  {
+                    key: 'tile_rep_profitability',
+                    subId: 'rep_profitability',
+                    title: 'Rentabilidad',
+                    subtitle: 'Margen real por fármaco, servicio y egresos',
+                    icon: DollarSign,
+                    colorClass: 'bg-emerald-600 hover:bg-emerald-700 shadow-emerald-600/20',
+                  },
+                  {
+                    key: 'tile_rep_purchases',
+                    subId: 'rep_purchases',
+                    title: 'Reporte de Compras',
+                    subtitle: 'Inversión por período y proveedor',
+                    icon: Truck,
+                    colorClass: 'bg-orange-500 hover:bg-orange-600 shadow-orange-500/20',
+                  },
+                  {
+                    key: 'tile_rep_inventory',
+                    subId: 'rep_inventory',
+                    title: 'Reporte de Inventario',
+                    subtitle: 'Valorización CPP y alertas FEFO',
+                    icon: BarChart3,
+                    colorClass: 'bg-sky-600 hover:bg-sky-700 shadow-sky-600/20',
+                  },
+                  {
+                    key: 'tile_rep_cash',
+                    subId: 'rep_cash',
+                    title: 'Reporte de Caja',
+                    subtitle: 'Flujo comparativo de ingresos y egresos',
+                    icon: Wallet,
+                    colorClass: 'bg-teal-600 hover:bg-teal-700 shadow-teal-600/20',
                   },
                 ],
               },
@@ -6223,6 +6327,29 @@ export default function App() {
                 <TablePagination total={categories.length} />
               </div>
             </div>
+          )}
+
+          {/* =========================================================
+              16B. REPORTES GRÁFICOS Y ANALÍTICA
+             ========================================================= */}
+          {(activeSubmodule === 'rep_sales' ||
+            activeSubmodule === 'rep_profitability' ||
+            activeSubmodule === 'rep_purchases' ||
+            activeSubmodule === 'rep_inventory' ||
+            activeSubmodule === 'rep_cash') && (
+            <ReportsModule
+              activeReport={activeSubmodule as ReportSubmoduleId}
+              onSelectReport={(id) => setActiveSubmodule(id)}
+              sales={sales}
+              purchaseEntries={purchaseEntries}
+              warehouseStocks={warehouseStocks}
+              cashRegisters={cashRegisters}
+              cashMovements={cashMovements}
+              products={products}
+              branches={branches}
+              selectedBranchId={selectedBranchId}
+              canExport={hasPermission('reports_export') || hasPermission('reports_view')}
+            />
           )}
 
           {/* =========================================================
