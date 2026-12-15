@@ -1265,14 +1265,25 @@ class VeterinaryErpController extends Controller
 
     public function closeCashRegister(Request $request, CashRegister $cashRegister): JsonResponse
     {
+        if ($cashRegister->status === 'closed') {
+            return response()->json(['message' => 'Esta caja ya fue cerrada anteriormente.'], 422);
+        }
+
         $data = $request->validate([
-            'closing_amount' => 'required|numeric|min:0',
+            'closing_amount' => 'nullable|numeric|min:0',
             'notes' => 'nullable|string',
         ]);
 
+        $expectedCash = (float) $cashRegister->opening_amount
+            + (float) $cashRegister->cash_sales
+            - (float) $cashRegister->expenses_amount;
+        $closingAmount = array_key_exists('closing_amount', $data) && $data['closing_amount'] !== null
+            ? (float) $data['closing_amount']
+            : max(0, round($expectedCash, 2));
+
         $cashRegister->update([
             'closed_at' => now(),
-            'closing_amount' => $data['closing_amount'],
+            'closing_amount' => $closingAmount,
             'status' => 'closed',
             'notes' => $data['notes'] ?? $cashRegister->notes,
         ]);

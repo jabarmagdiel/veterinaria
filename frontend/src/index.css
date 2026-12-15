@@ -7,55 +7,49 @@
   --primary-color-hover: #0b6e75;
 }
 
-/* Soporte dinámico para Color Primario reactivo en todo el sistema */
-[class*="bg-[#0d828a]"],
-[class*="bg-[#14939b]"],
-[class*="bg-[#169aa3]"],
+/* Soporte dinámico para Color Primario reactivo en todo el sistema (sin romper hover: ni dark:) */
 .bg-\[\#0d828a\],
 .bg-\[\#14939b\],
-.bg-\[\#169aa3\] {
+.bg-\[\#169aa3\],
+html.dark .dark\:bg-\[\#0d828a\] {
   background-color: var(--primary-color) !important;
 }
 
-[class*="text-[#0d828a]"],
-[class*="text-[#14939b]"],
-[class*="text-[#169aa3]"],
-.text-\[\#0d828a\],
-.text-\[\#14939b\],
-.text-\[\#169aa3\] {
+html:not(.dark) .text-\[\#0d828a\],
+html:not(.dark) .text-\[\#14939b\],
+html:not(.dark) .text-\[\#169aa3\] {
   color: var(--primary-color) !important;
 }
 
-[class*="border-[#0d828a]"],
-[class*="border-[#14939b]"],
-[class*="border-[#169aa3]"],
+/* En modo oscuro, si no tiene dark:text-*, aclara automáticamente el color primario para alto contraste */
+html.dark .text-\[\#0d828a\]:not([class*="dark:text-"]),
+html.dark .text-\[\#14939b\]:not([class*="dark:text-"]),
+html.dark .text-\[\#169aa3\]:not([class*="dark:text-"]) {
+  color: color-mix(in srgb, var(--primary-color) 55%, #ffffff) !important;
+}
+
 .border-\[\#0d828a\],
 .border-\[\#14939b\],
 .border-\[\#169aa3\] {
   border-color: var(--primary-color) !important;
 }
 
-[class*="focus:border-[#0d828a]"]:focus,
 .focus\:border-\[\#0d828a\]:focus {
   border-color: var(--primary-color) !important;
 }
 
-[class*="focus:ring-[#0d828a]"]:focus,
 .focus\:ring-\[\#0d828a\]:focus {
   --tw-ring-color: var(--primary-color) !important;
 }
 
-[class*="hover:border-[#0d828a]"]:hover,
 .hover\:border-\[\#0d828a\]:hover {
   border-color: var(--primary-color) !important;
 }
 
-[class*="hover:bg-[#0b6e75]"]:hover,
 .hover\:bg-\[\#0b6e75\]:hover {
-  filter: brightness(0.9);
+  filter: brightness(0.92);
 }
 
-[class*="hover:text-[#0d828a]"]:hover,
 .hover\:text-\[\#0d828a\]:hover {
   color: var(--primary-color) !important;
 }
@@ -82,76 +76,152 @@
     font-size: 0.8125rem; /* ~12.5px */
   }
 
-  /* Modo Oscuro idéntico al sistema de referencia (Slate Blue de alto contraste) */
+  /* Modo Oscuro (Slate Blue de alto contraste) */
   html.dark body {
     background-color: #0b132b !important;
     color: #f8fafc !important;
   }
 
-  /* Textos nítidos y legibles en modo oscuro */
-  html.dark .text-slate-900,
-  html.dark .text-slate-800 {
+  /* Textos nítidos y legibles en modo oscuro (respetando dark:text-* explícitos) */
+  html.dark .text-slate-900:not([class*="dark:text-"]),
+  html.dark .text-slate-800:not([class*="dark:text-"]) {
     color: #ffffff !important;
   }
 
-  html.dark .text-slate-700 {
+  html.dark .text-slate-700:not([class*="dark:text-"]) {
     color: #f1f5f9 !important;
   }
 
-  html.dark .text-slate-600 {
+  html.dark .text-slate-600:not([class*="dark:text-"]) {
     color: #cbd5e1 !important;
   }
 
-  html.dark .text-slate-500 {
-    color: #94a3b8 !important;
-  }
-
-  html.dark .text-slate-400 {
+  html.dark .text-slate-500:not([class*="dark:text-"]),
+  html.dark .text-slate-400:not([class*="dark:text-"]) {
     color: #94a3b8 !important;
   }
 
   /* Superficies de tarjetas, modales y tablas en modo oscuro */
-  html.dark .bg-white {
+  html.dark .bg-white:not([class*="dark:bg-"]) {
     background-color: #151e34 !important;
     border-color: #263352 !important;
   }
 
-  html.dark .bg-slate-50,
-  html.dark .bg-slate-100 {
+  html.dark .bg-slate-50:not([class*="dark:bg-"]),
+  html.dark .bg-slate-50\/80:not([class*="dark:bg-"]),
+  html.dark .bg-slate-100:not([class*="dark:bg-"]) {
     background-color: #0d1527 !important;
     border-color: #263352 !important;
   }
 
-  html.dark .border-slate-200,
-  html.dark .border-slate-100,
-  html.dark .border-slate-200\/60,
-  html.dark .border-slate-200\/70,
-  html.dark .border-slate-200\/80,
-  html.dark .border-slate-200\/90 {
+  /* Badges y alertas pastel adaptadas al modo oscuro */
+  html.dark .bg-emerald-50:not([class*="dark:bg-"]) {
+    background-color: rgba(16, 185, 129, 0.16) !important;
+    border-color: rgba(16, 185, 129, 0.35) !important;
+  }
+  html.dark .text-emerald-700:not([class*="dark:text-"]),
+  html.dark .text-emerald-800:not([class*="dark:text-"]) {
+    color: #6ee7b7 !important;
+  }
+
+  html.dark .bg-teal-50:not([class*="dark:bg-"]) {
+    background-color: rgba(20, 184, 166, 0.16) !important;
+    border-color: rgba(20, 184, 166, 0.35) !important;
+  }
+  html.dark .text-teal-700:not([class*="dark:text-"]),
+  html.dark .text-teal-800:not([class*="dark:text-"]),
+  html.dark .text-teal-900:not([class*="dark:text-"]) {
+    color: #5eead4 !important;
+  }
+
+  html.dark .bg-amber-50:not([class*="dark:bg-"]) {
+    background-color: rgba(245, 158, 11, 0.16) !important;
+    border-color: rgba(245, 158, 11, 0.35) !important;
+  }
+  html.dark .text-amber-700:not([class*="dark:text-"]),
+  html.dark .text-amber-800:not([class*="dark:text-"]) {
+    color: #fcd34d !important;
+  }
+
+  html.dark .bg-rose-50:not([class*="dark:bg-"]),
+  html.dark .bg-red-50:not([class*="dark:bg-"]) {
+    background-color: rgba(244, 63, 94, 0.16) !important;
+    border-color: rgba(244, 63, 94, 0.35) !important;
+  }
+  html.dark .text-rose-700:not([class*="dark:text-"]),
+  html.dark .text-rose-800:not([class*="dark:text-"]),
+  html.dark .text-red-700:not([class*="dark:text-"]) {
+    color: #fda4af !important;
+  }
+
+  html.dark .bg-sky-50:not([class*="dark:bg-"]),
+  html.dark .bg-cyan-50:not([class*="dark:bg-"]),
+  html.dark .bg-blue-50:not([class*="dark:bg-"]) {
+    background-color: rgba(14, 165, 233, 0.16) !important;
+    border-color: rgba(14, 165, 233, 0.35) !important;
+  }
+  html.dark .text-sky-700:not([class*="dark:text-"]),
+  html.dark .text-cyan-700:not([class*="dark:text-"]),
+  html.dark .text-blue-700:not([class*="dark:text-"]),
+  html.dark .text-blue-800:not([class*="dark:text-"]) {
+    color: #7dd3fc !important;
+  }
+
+  html.dark .bg-indigo-50:not([class*="dark:bg-"]),
+  html.dark .bg-purple-50:not([class*="dark:bg-"]),
+  html.dark .bg-violet-50:not([class*="dark:bg-"]) {
+    background-color: rgba(139, 92, 246, 0.16) !important;
+    border-color: rgba(139, 92, 246, 0.35) !important;
+  }
+  html.dark .text-indigo-700:not([class*="dark:text-"]),
+  html.dark .text-purple-700:not([class*="dark:text-"]),
+  html.dark .text-violet-700:not([class*="dark:text-"]) {
+    color: #c4b5fd !important;
+  }
+
+  html.dark .border-slate-300:not([class*="dark:border-"]),
+  html.dark .border-slate-200:not([class*="dark:border-"]),
+  html.dark .border-slate-100:not([class*="dark:border-"]),
+  html.dark .border-slate-200\/60:not([class*="dark:border-"]),
+  html.dark .border-slate-200\/70:not([class*="dark:border-"]),
+  html.dark .border-slate-200\/80:not([class*="dark:border-"]),
+  html.dark .border-slate-200\/90:not([class*="dark:border-"]) {
     border-color: #263352 !important;
   }
 
-  html.dark .divide-slate-100,
-  html.dark .divide-slate-200 {
+  /* Divisores reales de filas en tablas y listas */
+  html.dark .divide-slate-100 > :not(:first-child),
+  html.dark .divide-slate-200 > :not(:first-child) {
     border-color: #263352 !important;
   }
 
   /* Inputs, selects y campos de formulario en modo oscuro */
-  html.dark input,
+  html.dark input:not([type="checkbox"]):not([type="radio"]),
   html.dark select,
   html.dark textarea {
     background-color: #0d1527 !important;
     border-color: #263352 !important;
     color: #ffffff !important;
+    color-scheme: dark;
   }
 
-  html.dark input::placeholder {
+  html.dark option {
+    background-color: #0d1527;
+    color: #ffffff;
+  }
+
+  html.dark input::placeholder,
+  html.dark textarea::placeholder {
     color: #64748b !important;
   }
 
-  /* Filas de tabla hover en modo oscuro */
-  html.dark tr:hover td {
-    background-color: rgba(38, 51, 82, 0.4) !important;
+  /* Estados hover en modo oscuro sin destellos blancos */
+  html.dark tr:hover td,
+  html.dark .hover\:bg-slate-50:hover,
+  html.dark .hover\:bg-slate-50\/80:hover,
+  html.dark .hover\:bg-slate-100:hover,
+  html.dark .hover\:bg-teal-50:hover {
+    background-color: rgba(38, 51, 82, 0.5) !important;
   }
 
   /* Scrollbars estilizados */

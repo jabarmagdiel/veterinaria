@@ -680,6 +680,7 @@ export default function App() {
     appointment: boolean;
     consultation: boolean;
     cash: boolean;
+    closeCash: boolean;
     cashMovement: boolean;
     viewReceipt: boolean;
     qr: boolean;
@@ -704,6 +705,7 @@ export default function App() {
     appointment: false,
     consultation: false,
     cash: false,
+    closeCash: false,
     cashMovement: false,
     viewReceipt: false,
     qr: false,
@@ -720,6 +722,7 @@ export default function App() {
   const [editingUser, setEditingUser] = useState<any>(null);
   const [editingProduct, setEditingProduct] = useState<any>(null);
   const [editingRole, setEditingRole] = useState<any>(null);
+  const [closingRegister, setClosingRegister] = useState<any>(null);
   const [dynamicQrCode, setDynamicQrCode] = useState<string>('');
   const [qrDisplayMode, setQrDisplayMode] = useState<'custom' | 'dynamic'>('dynamic');
 
@@ -1208,6 +1211,11 @@ export default function App() {
   const [cashForm, setCashForm] = useState({
     branch_id: '',
     opening_amount: '500',
+    notes: '',
+  });
+
+  const [closeCashForm, setCloseCashForm] = useState({
+    closing_amount: '0',
     notes: '',
   });
 
@@ -1771,12 +1779,20 @@ export default function App() {
 
   const handleOpenCash = async (e: React.FormEvent) => {
     e.preventDefault();
+    const targetBranchId =
+      cashForm.branch_id ||
+      (selectedBranchId !== 'all' ? selectedBranchId : '') ||
+      (branches[0] ? String(branches[0].id) : '');
+    if (!targetBranchId) {
+      notify('Selecciona una sucursal válida para abrir la caja.', 'err');
+      return;
+    }
     try {
       await apiRequest('/cash-registers/open', {
         method: 'POST',
         body: JSON.stringify({
-          branch_id: Number(cashForm.branch_id),
-          opening_amount: Number(cashForm.opening_amount),
+          branch_id: Number(targetBranchId),
+          opening_amount: cashForm.opening_amount === '' ? 0 : Number(cashForm.opening_amount),
           notes: cashForm.notes,
         }),
       });
@@ -1788,18 +1804,33 @@ export default function App() {
     }
   };
 
-  const handleCloseCash = async (registerId: number) => {
-    if (!window.confirm('¿Seguro que deseas realizar el arqueo y cierre de esta caja?')) return;
+  const openCloseCashModal = (cash: any) => {
+    const expectedCash = Math.max(
+      0,
+      Number(cash.opening_amount || 0) + Number(cash.cash_sales || 0) - Number(cash.expenses_amount || 0)
+    );
+    setClosingRegister(cash);
+    setCloseCashForm({
+      closing_amount: expectedCash.toFixed(2),
+      notes: 'Cierre y arqueo de turno completado',
+    });
+    openModal('closeCash');
+  };
+
+  const handleCloseCashSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!closingRegister) return;
     try {
-      await apiRequest('/cash-registers/close', {
+      await apiRequest(`/cash-registers/${closingRegister.id}/close`, {
         method: 'POST',
         body: JSON.stringify({
-          register_id: registerId,
-          actual_closing_amount: null,
-          notes: 'Cierre de turno completado',
+          closing_amount: closeCashForm.closing_amount === '' ? 0 : Number(closeCashForm.closing_amount),
+          notes: closeCashForm.notes || 'Cierre de turno completado',
         }),
       });
       notify('Caja cerrada y arqueada con éxito');
+      closeModal('closeCash');
+      setClosingRegister(null);
       loadAllData();
     } catch (err: any) {
       notify(err.message, 'err');
@@ -3110,7 +3141,7 @@ export default function App() {
                     onClick={() => setHomeViewMode('tiles')}
                     className={`px-3.5 py-2 rounded-lg text-xs font-semibold flex items-center gap-1.5 transition ${
                       homeViewMode === 'tiles'
-                        ? 'bg-white dark:bg-slate-900 text-[#0d828a] dark:text-teal-400 shadow-xs'
+                        ? 'bg-white text-[#0d828a] dark:bg-[#0d828a] dark:text-white shadow-xs'
                         : 'text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white'
                     }`}
                   >
@@ -3122,7 +3153,7 @@ export default function App() {
                     onClick={() => setHomeViewMode('summary')}
                     className={`px-3.5 py-2 rounded-lg text-xs font-semibold flex items-center gap-1.5 transition ${
                       homeViewMode === 'summary'
-                        ? 'bg-white dark:bg-slate-900 text-[#0d828a] dark:text-teal-400 shadow-xs'
+                        ? 'bg-white text-[#0d828a] dark:bg-[#0d828a] dark:text-white shadow-xs'
                         : 'text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white'
                     }`}
                   >
@@ -5907,7 +5938,22 @@ export default function App() {
                 </div>
                 <button
                   type="button"
-                  onClick={() => openModal('cash')}
+                  onClick={() => {
+                    const preferredBranch =
+                      selectedBranchId !== 'all'
+                        ? selectedBranchId
+                        : (
+                            branches.find(
+                              (b) => !cashRegisters.some((c) => String(c.branch_id) === String(b.id) && c.status === 'open')
+                            )?.id ?? branches[0]?.id
+                          );
+                    setCashForm({
+                      branch_id: preferredBranch ? String(preferredBranch) : '',
+                      opening_amount: '500',
+                      notes: '',
+                    });
+                    openModal('cash');
+                  }}
                   className="px-3.5 py-2 rounded-lg bg-[#0d828a] hover:bg-[#0b6e75] text-white font-semibold text-xs flex items-center gap-1.5 shadow-sm transition"
                 >
                   <Plus className="w-3.5 h-3.5" /> Abrir Nuevo Turno de Caja
@@ -5934,18 +5980,29 @@ export default function App() {
                       </tr>
                     </thead>
                     <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
-                      {filteredCashRegisters.map((cash) => (
+                      {filteredCashRegisters.map((cash) => {
+                        const shiftTotalSales =
+                          Number(cash.cash_sales || 0) +
+                          Number(cash.qr_sales || 0) +
+                          Number(cash.card_sales || 0) +
+                          Number(cash.transfer_sales || 0);
+                        return (
                         <tr key={cash.id} className="hover:bg-slate-50/80 dark:hover:bg-slate-800/50 transition">
-                          <td className="px-4 py-3 font-semibold text-slate-800">{cash.branch?.name}</td>
-                          <td className="px-4 py-3 text-slate-700">{cash.user?.name || 'Administrador'}</td>
-                          <td className="px-4 py-3 text-slate-600 font-mono text-[11px]">
+                          <td className="px-4 py-3 font-semibold text-slate-800 dark:text-white">{cash.branch?.name}</td>
+                          <td className="px-4 py-3 text-slate-700 dark:text-slate-200">{cash.user?.name || 'Administrador'}</td>
+                          <td className="px-4 py-3 text-slate-600 dark:text-slate-400 font-mono text-[11px]">
                             {new Date(cash.opened_at).toLocaleString('es-BO')}
                           </td>
-                          <td className="px-4 py-3 text-right font-medium text-slate-700">
-                            Bs. {Number(cash.opening_amount).toFixed(2)}
+                          <td className="px-4 py-3 text-right font-medium text-slate-700 dark:text-slate-200">
+                            Bs. {Number(cash.opening_amount || 0).toFixed(2)}
                           </td>
-                          <td className="px-4 py-3 text-right font-bold text-[#0d828a]">
-                            Bs. {Number(cash.total_sales || 0).toFixed(2)}
+                          <td className="px-4 py-3 text-right font-bold text-[#0d828a] dark:text-teal-400">
+                            Bs. {shiftTotalSales.toFixed(2)}
+                            {cash.status === 'closed' && cash.closing_amount !== null && (
+                              <div className="text-[10px] font-normal text-slate-400">
+                                Arqueo cierre: Bs. {Number(cash.closing_amount).toFixed(2)}
+                              </div>
+                            )}
                           </td>
                           <td className="px-4 py-3 text-center">
                             <span
@@ -5962,7 +6019,7 @@ export default function App() {
                             {cash.status === 'open' ? (
                               <button
                                 type="button"
-                                onClick={() => handleCloseCash(cash.id)}
+                                onClick={() => openCloseCashModal(cash)}
                                 className="px-2.5 py-1 rounded bg-rose-50 text-rose-700 border border-rose-200 hover:bg-rose-100 font-semibold transition"
                               >
                                 Cerrar y Arquear
@@ -5972,7 +6029,8 @@ export default function App() {
                             )}
                           </td>
                         </tr>
-                      ))}
+                        );
+                      })}
                     </tbody>
                   </table>
                 </div>
@@ -8150,42 +8208,53 @@ export default function App() {
       >
         <form onSubmit={handleOpenCash} className="space-y-4 text-xs">
           <div>
-            <label className="font-semibold text-slate-600 block mb-1">Sucursal de Caja *</label>
+            <label className="font-semibold text-slate-600 dark:text-slate-300 block mb-1">Sucursal de Caja *</label>
             <select
               value={cashForm.branch_id}
               onChange={(e) => setCashForm({ ...cashForm, branch_id: e.target.value })}
-              className="w-full px-3 py-2 border border-slate-300 rounded-lg outline-none focus:border-[#0d828a]"
+              className="w-full px-3 py-2 border border-slate-300 dark:border-slate-700 rounded-lg outline-none focus:border-[#0d828a]"
             >
-              {branches.map((b) => (
-                <option key={b.id} value={b.id}>{b.name} ({b.city})</option>
-              ))}
+              {branches.map((b) => {
+                const hasOpen = cashRegisters.some((c) => String(c.branch_id) === String(b.id) && c.status === 'open');
+                return (
+                  <option key={b.id} value={b.id}>
+                    {b.name} ({b.city}){hasOpen ? ' — Ya tiene caja abierta' : ''}
+                  </option>
+                );
+              })}
             </select>
+            {cashRegisters.some((c) => String(c.branch_id) === String(cashForm.branch_id) && c.status === 'open') && (
+              <div className="mt-2 p-2.5 rounded-lg bg-amber-50 border border-amber-200 text-amber-800 text-[11px] font-medium">
+                Esta sucursal ya tiene un turno abierto. Cierra y arquea esa caja primero o selecciona otra sucursal.
+              </div>
+            )}
           </div>
           <div>
-            <label className="font-semibold text-slate-600 block mb-1">Monto de Apertura (Cambio en Bs.) *</label>
+            <label className="font-semibold text-slate-600 dark:text-slate-300 block mb-1">Monto de Apertura (Cambio en Bs.) *</label>
             <input
               type="number"
               step="0.01"
+              min="0"
               required
               value={cashForm.opening_amount}
               onChange={(e) => setCashForm({ ...cashForm, opening_amount: e.target.value })}
-              className="w-full px-3 py-2 border border-slate-300 rounded-lg outline-none focus:border-[#0d828a] font-bold text-sm"
+              className="w-full px-3 py-2 border border-slate-300 dark:border-slate-700 rounded-lg outline-none focus:border-[#0d828a] font-bold text-sm"
             />
           </div>
           <div>
-            <label className="font-semibold text-slate-600 block mb-1">Observaciones de Turno</label>
+            <label className="font-semibold text-slate-600 dark:text-slate-300 block mb-1">Observaciones de Turno</label>
             <input
               placeholder="Turno mañana / Caja principal"
               value={cashForm.notes}
               onChange={(e) => setCashForm({ ...cashForm, notes: e.target.value })}
-              className="w-full px-3 py-2 border border-slate-300 rounded-lg outline-none focus:border-[#0d828a]"
+              className="w-full px-3 py-2 border border-slate-300 dark:border-slate-700 rounded-lg outline-none focus:border-[#0d828a]"
             />
           </div>
-          <div className="pt-3 border-t border-slate-100 flex items-center justify-end gap-2">
+          <div className="pt-3 border-t border-slate-100 dark:border-slate-800 flex items-center justify-end gap-2">
             <button
               type="button"
               onClick={() => closeModal('cash')}
-              className="px-4 py-2 border border-slate-200 rounded-lg text-slate-600 hover:bg-slate-50 transition"
+              className="px-4 py-2 border border-slate-200 dark:border-slate-700 rounded-lg text-slate-600 dark:text-slate-300 hover:bg-slate-50 transition"
             >
               Cancelar
             </button>
@@ -8197,6 +8266,92 @@ export default function App() {
             </button>
           </div>
         </form>
+      </Modal>
+
+      {/* 14B. Modal Cierre y Arqueo de Caja */}
+      <Modal
+        isOpen={modalState.closeCash}
+        onClose={() => {
+          closeModal('closeCash');
+          setClosingRegister(null);
+        }}
+        title="Cierre y Arqueo de Caja"
+        subtitle={closingRegister ? `${closingRegister.branch?.name || 'Sucursal'} · Turno #${closingRegister.id}` : ''}
+      >
+        {closingRegister && (
+          <form onSubmit={handleCloseCashSubmit} className="space-y-4 text-xs">
+            <div className="grid grid-cols-2 gap-2.5 p-3 rounded-xl bg-slate-50 dark:bg-slate-800/70 border border-slate-200 dark:border-slate-700">
+              <div>
+                <div className="text-[11px] text-slate-500">Saldo Inicial</div>
+                <div className="font-bold text-slate-800 dark:text-white">
+                  Bs. {Number(closingRegister.opening_amount || 0).toFixed(2)}
+                </div>
+              </div>
+              <div>
+                <div className="text-[11px] text-slate-500">Ventas en Efectivo</div>
+                <div className="font-bold text-emerald-600 dark:text-emerald-400">
+                  + Bs. {Number(closingRegister.cash_sales || 0).toFixed(2)}
+                </div>
+              </div>
+              <div>
+                <div className="text-[11px] text-slate-500">QR Simple / Tarjeta</div>
+                <div className="font-bold text-[#0d828a] dark:text-teal-400">
+                  Bs. {(Number(closingRegister.qr_sales || 0) + Number(closingRegister.card_sales || 0) + Number(closingRegister.transfer_sales || 0)).toFixed(2)}
+                </div>
+              </div>
+              <div>
+                <div className="text-[11px] text-slate-500">Egresos / Gastos</div>
+                <div className="font-bold text-rose-600 dark:text-rose-400">
+                  - Bs. {Number(closingRegister.expenses_amount || 0).toFixed(2)}
+                </div>
+              </div>
+            </div>
+
+            <div>
+              <label className="font-semibold text-slate-600 dark:text-slate-300 block mb-1">
+                Monto Real Contado en Efectivo al Cierre (Bs.) *
+              </label>
+              <input
+                type="number"
+                step="0.01"
+                min="0"
+                required
+                value={closeCashForm.closing_amount}
+                onChange={(e) => setCloseCashForm({ ...closeCashForm, closing_amount: e.target.value })}
+                className="w-full px-3 py-2 border border-slate-300 dark:border-slate-700 rounded-lg outline-none focus:border-[#0d828a] font-bold text-sm"
+              />
+            </div>
+
+            <div>
+              <label className="font-semibold text-slate-600 dark:text-slate-300 block mb-1">Observaciones de Cierre</label>
+              <input
+                placeholder="Arqueo sin novedades"
+                value={closeCashForm.notes}
+                onChange={(e) => setCloseCashForm({ ...closeCashForm, notes: e.target.value })}
+                className="w-full px-3 py-2 border border-slate-300 dark:border-slate-700 rounded-lg outline-none focus:border-[#0d828a]"
+              />
+            </div>
+
+            <div className="pt-3 border-t border-slate-100 dark:border-slate-800 flex items-center justify-end gap-2">
+              <button
+                type="button"
+                onClick={() => {
+                  closeModal('closeCash');
+                  setClosingRegister(null);
+                }}
+                className="px-4 py-2 border border-slate-200 dark:border-slate-700 rounded-lg text-slate-600 dark:text-slate-300 hover:bg-slate-50 transition"
+              >
+                Cancelar
+              </button>
+              <button
+                type="submit"
+                className="px-4 py-2 bg-rose-600 hover:bg-rose-700 text-white font-semibold rounded-lg shadow-sm transition"
+              >
+                Confirmar Cierre y Arqueo
+              </button>
+            </div>
+          </form>
+        )}
       </Modal>
 
       {/* 15. Modal Configuración / Edición QR Simple */}
