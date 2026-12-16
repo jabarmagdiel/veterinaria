@@ -57,6 +57,7 @@ html.dark .text-\[\#169aa3\]:not([class*="dark:text-"]) {
 @layer base {
   html {
     font-size: 15.5px;
+    overflow-x: hidden;
   }
 
   body {
@@ -64,6 +65,7 @@ html.dark .text-\[\#169aa3\]:not([class*="dark:text-"]) {
     background-color: #f8fafc;
     color: #1e293b;
     margin: 0;
+    overflow-x: hidden;
     -webkit-font-smoothing: antialiased;
     transition: background-color 0.2s ease, color 0.2s ease;
   }

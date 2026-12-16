@@ -68,7 +68,9 @@ import {
   Scissors,
   Activity,
   BarChart3,
-  TrendingUp
+  TrendingUp,
+  Smartphone,
+  Download
 } from 'lucide-react';
 
 // Función para comprimir imágenes en el navegador antes de guardar (HTML5 Canvas)
@@ -580,7 +582,17 @@ export default function App() {
   }, [isDarkMode]);
 
   const [sidebarOpen, setSidebarOpen] = useState<boolean>(true);
+  const [mobileMenuOpen, setMobileMenuOpen] = useState<boolean>(false);
   const [hoveredGroupId, setHoveredGroupId] = useState<string | null>(null);
+  const [deferredInstallPrompt, setDeferredInstallPrompt] = useState<any>(null);
+  const [isStandaloneApp, setIsStandaloneApp] = useState<boolean>(() => {
+    if (typeof window === 'undefined') return false;
+    return (
+      window.matchMedia('(display-mode: standalone)').matches ||
+      Boolean((window.navigator as any).standalone)
+    );
+  });
+  const [showInstallPopover, setShowInstallPopover] = useState<boolean>(false);
 
   // Personalización del Tema y Barra Lateral (según guía del usuario)
   const [primaryColor, setPrimaryColor] = useState<string>(() => {
@@ -603,6 +615,43 @@ export default function App() {
   });
   const [showThemePopover, setShowThemePopover] = useState<boolean>(false);
   const [activeSubmodule, setActiveSubmodule] = useState<SubmoduleId>('dash_kpis');
+
+  useEffect(() => {
+    const handleBeforeInstall = (e: Event) => {
+      e.preventDefault();
+      setDeferredInstallPrompt(e);
+    };
+    const handleAppInstalled = () => {
+      setDeferredInstallPrompt(null);
+      setIsStandaloneApp(true);
+      setShowInstallPopover(false);
+    };
+    window.addEventListener('beforeinstallprompt', handleBeforeInstall);
+    window.addEventListener('appinstalled', handleAppInstalled);
+    return () => {
+      window.removeEventListener('beforeinstallprompt', handleBeforeInstall);
+      window.removeEventListener('appinstalled', handleAppInstalled);
+    };
+  }, []);
+
+  const isIosDevice =
+    typeof navigator !== 'undefined' && /iPad|iPhone|iPod/.test(navigator.userAgent);
+
+  const handleTriggerPwaInstall = async () => {
+    if (!deferredInstallPrompt) return;
+    deferredInstallPrompt.prompt();
+    const choice = await deferredInstallPrompt.userChoice;
+    if (choice?.outcome === 'accepted') {
+      setDeferredInstallPrompt(null);
+      setShowInstallPopover(false);
+    }
+  };
+
+  const navigateToSubmodule = (subId: SubmoduleId) => {
+    setActiveSubmodule(subId);
+    setHoveredGroupId(null);
+    setMobileMenuOpen(false);
+  };
   const [homeViewMode, setHomeViewMode] = useState<'tiles' | 'summary'>('tiles');
   const [expandedModules, setExpandedModules] = useState<Record<string, boolean>>({
     mod_dashboard: false,
@@ -2102,7 +2151,7 @@ export default function App() {
       <div className={`min-h-screen w-full flex flex-col lg:flex-row ${isDarkMode ? 'dark bg-slate-950 text-slate-100' : 'bg-white text-slate-800'} font-sans`}>
         {/* Lado izquierdo - Visual Fotográfico Veterinario con gradiente Addons Teal */}
         <div 
-          className="lg:w-1/2 relative p-8 lg:p-14 flex flex-col justify-between text-white overflow-hidden min-h-[500px] bg-cover bg-center"
+          className="lg:w-1/2 relative p-5 sm:p-8 lg:p-14 flex flex-col justify-between text-white overflow-hidden lg:min-h-[500px] bg-cover bg-center"
           style={{
             backgroundImage: `linear-gradient(135deg, rgba(15, 23, 42, 0.94) 0%, rgba(10, 70, 76, 0.90) 50%, rgba(13, 130, 138, 0.88) 100%), url('https://images.unsplash.com/photo-1584820927498-cfe5211fd8bf?auto=format&fit=crop&w=1600&q=80')`
           }}
@@ -2130,21 +2179,21 @@ export default function App() {
             </button>
           </div>
 
-          <div className="relative z-10 my-8 space-y-4">
-            <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold bg-white/10 backdrop-blur-md border border-white/20 text-teal-200">
+          <div className="relative z-10 my-4 lg:my-8 space-y-3 lg:space-y-4">
+            <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-[11px] sm:text-xs font-semibold bg-white/10 backdrop-blur-md border border-white/20 text-teal-200">
               <Sparkles className="w-3.5 h-3.5 text-teal-300" /> Addons Vet · Red Clínica Multisucursal y Almacenes
             </span>
-            <h2 className="text-3xl lg:text-5xl font-black leading-tight tracking-tight text-white drop-shadow-xs">
+            <h2 className="hidden md:block text-3xl lg:text-5xl font-black leading-tight tracking-tight text-white drop-shadow-xs">
               Gestiona tus pacientes, inventario clínico y caja desde un solo lugar.
             </h2>
-            <div className="flex flex-wrap gap-2 text-xs text-teal-100/90 pt-1">
+            <div className="hidden sm:flex flex-wrap gap-2 text-xs text-teal-100/90 pt-1">
               <span className="px-3 py-1 rounded-md bg-white/10 backdrop-blur-sm border border-white/15 font-medium">🐶 Ficha SOAP & Vacunas</span>
               <span className="px-3 py-1 rounded-md bg-white/10 backdrop-blur-sm border border-white/15 font-medium">💊 Control FEFO & Lotes</span>
               <span className="px-3 py-1 rounded-md bg-white/10 backdrop-blur-sm border border-white/15 font-medium">💵 POS & QR Simple Bs.</span>
             </div>
 
             {/* Widget interactivo de Ocupación Clínica estilo la referencia */}
-            <div className="p-4 rounded-xl bg-black/35 backdrop-blur-md border border-white/15 max-w-md mt-4 shadow-lg">
+            <div className="hidden lg:block p-4 rounded-xl bg-black/35 backdrop-blur-md border border-white/15 max-w-md mt-4 shadow-lg">
               <div className="flex items-center justify-between text-[11px] font-semibold text-teal-200 mb-2.5">
                 <span className="flex items-center gap-1.5"><Stethoscope className="w-3.5 h-3.5 text-teal-300" /> Hospitalización & Boxes</span>
                 <span className="bg-emerald-500/30 text-emerald-300 border border-emerald-400/30 px-2 py-0.5 rounded-full text-[10px] font-bold">80% Ocupación</span>
@@ -2162,7 +2211,7 @@ export default function App() {
             </div>
           </div>
 
-          <div className="relative z-10 grid grid-cols-2 gap-3 text-xs">
+          <div className="relative z-10 hidden lg:grid grid-cols-2 gap-3 text-xs">
             <div className="p-3.5 rounded-xl bg-white/10 backdrop-blur-md border border-white/15">
               <div className="font-bold flex items-center gap-1.5 mb-1 text-white">
                 <WarehouseIcon className="w-4 h-4 text-teal-300" /> Almacén Central & Farmacias
@@ -2177,14 +2226,14 @@ export default function App() {
             </div>
           </div>
 
-          <div className="relative z-10 text-[11px] text-teal-200/70 pt-4 flex items-center justify-between">
+          <div className="relative z-10 hidden lg:flex text-[11px] text-teal-200/70 pt-4 items-center justify-between">
             <span>© 2026 Addons · Soluciones Veterinarias</span>
             <span>Bolivia</span>
           </div>
         </div>
 
         {/* Lado derecho - Formulario Limpio con Soporte Dark Mode */}
-        <div className={`lg:w-1/2 flex items-center justify-center p-8 lg:p-14 ${isDarkMode ? 'bg-slate-900 text-slate-100' : 'bg-white text-slate-800'}`}>
+        <div className={`lg:w-1/2 flex items-center justify-center p-5 sm:p-8 lg:p-14 ${isDarkMode ? 'bg-slate-900 text-slate-100' : 'bg-white text-slate-800'}`}>
           <div className="w-full max-w-md">
             <div className="flex items-center gap-2.5 mb-6">
               <div className="w-9 h-9 rounded-lg bg-teal-50 dark:bg-teal-950/80 border border-teal-200 dark:border-teal-800 flex items-center justify-center text-[#0d828a] dark:text-teal-400">
@@ -2309,36 +2358,56 @@ export default function App() {
   // ==========================================
   // PANEL PRINCIPAL IDÉNTICO A LA IMAGEN 3 (CON MODO OSCURO Y MENÚ COLAPSABLE A ÍCONOS)
   // ==========================================
+  const isExpandedSidebar = sidebarOpen || mobileMenuOpen;
+
   return (
-    <div className={`min-h-screen flex ${isDarkMode ? 'dark bg-slate-950 text-slate-100' : 'bg-[#f8fafc] text-slate-800'} font-sans text-sm transition-colors duration-150`}>
-      {/* SIDEBAR CON ESTILO CONFIGURABLE (FLOTANTE O NORMAL) Y COLOR PERSONALIZADO */}
+    <div className={`min-h-screen flex ${isDarkMode ? 'dark bg-slate-950 text-slate-100' : 'bg-[#f8fafc] text-slate-800'} font-sans text-sm transition-colors duration-150 overflow-x-hidden`}>
+      {/* Backdrop móvil para cerrar drawer */}
+      {mobileMenuOpen && (
+        <div
+          className="fixed inset-0 bg-slate-900/60 backdrop-blur-xs z-40 md:hidden"
+          onClick={() => setMobileMenuOpen(false)}
+        />
+      )}
+
+      {/* SIDEBAR RESPONSIVE: DRAWER EN MÓVIL + FLOTANTE/NORMAL EN ESCRITORIO */}
       <aside 
         style={{
           backgroundColor: sidebarIncludeColor ? primaryColor : (isDarkMode ? '#0d1527' : '#0f172a'),
         }}
-        className={`${sidebarOpen ? 'w-72' : 'w-20'} transition-all duration-200 text-white flex flex-col shrink-0 select-none shadow-xl sticky self-start z-30 ${
+        className={`fixed inset-y-0 left-0 z-50 w-72 transform transition-all duration-200 text-white flex flex-col shrink-0 select-none shadow-2xl md:shadow-xl ${
+          mobileMenuOpen ? 'translate-x-0' : '-translate-x-full md:translate-x-0'
+        } md:sticky md:self-start md:z-30 ${sidebarOpen ? 'md:w-72' : 'md:w-20'} ${
           menuStyle === 'floating'
-            ? 'top-3 my-3 ml-3 rounded-2xl h-[calc(100vh-24px)] border border-white/10'
-            : 'top-0 h-screen'
-        } ${sidebarOpen ? 'overflow-hidden' : 'overflow-visible'}`}
+            ? 'md:top-3 md:my-3 md:ml-3 md:rounded-2xl md:h-[calc(100vh-24px)] md:border md:border-white/10'
+            : 'md:top-0 md:h-screen'
+        } ${isExpandedSidebar ? 'overflow-hidden' : 'overflow-visible'}`}
       >
         {/* Header del Sidebar Addons con logotipo ampliado */}
-        <div className={`p-4 border-b border-white/10 flex items-center ${sidebarOpen ? 'justify-between' : 'justify-center'}`}>
-          <div className="flex items-center gap-3">
+        <div className={`p-4 border-b border-white/10 flex items-center ${isExpandedSidebar ? 'justify-between' : 'justify-center'}`}>
+          <div className="flex items-center gap-3 min-w-0">
             <div className="w-11 h-11 rounded-2xl bg-white p-2 flex items-center justify-center shrink-0 shadow-sm" style={{ color: primaryColor }}>
               <PawPrint className="w-7 h-7" style={{ color: primaryColor }} />
             </div>
-            {sidebarOpen && (
+            {isExpandedSidebar && (
               <div className="leading-tight truncate">
                 <div className="text-xs uppercase font-bold text-teal-100 tracking-wider">Addons</div>
                 <div className="font-extrabold text-base tracking-tight text-white truncate">VETERINARIA</div>
               </div>
             )}
           </div>
+          <button
+            type="button"
+            onClick={() => setMobileMenuOpen(false)}
+            className="md:hidden p-1.5 rounded-lg text-white/80 hover:text-white hover:bg-white/10 transition"
+            aria-label="Cerrar menú"
+          >
+            <X className="w-5 h-5" />
+          </button>
         </div>
 
         {/* Navegación con Módulos y Submódulos (Filtrado estricto según permisos del Rol) */}
-        <nav className={`p-2.5 space-y-1.5 flex-1 ${sidebarOpen ? 'overflow-y-auto overflow-x-hidden' : 'overflow-visible'}`}>
+        <nav className={`p-2.5 space-y-1.5 flex-1 ${isExpandedSidebar ? 'overflow-y-auto overflow-x-hidden' : 'overflow-visible'}`}>
           {MODULE_GROUPS.filter((g) => isModuleGroupAllowed(g.id)).map((group) => {
             const GroupIcon = group.icon;
             const isExpanded = !!expandedModules[group.id];
@@ -2347,8 +2416,8 @@ export default function App() {
             const hasActiveChild = visibleSubs.some((s) => s.id === activeSubmodule);
             const isSingleSub = visibleSubs.length === 1;
 
-            if (!sidebarOpen) {
-              // Modo colapsado con Popover Flotante (Flyout Menu exacto a media_1795487997806_03906af3.png)
+            if (!isExpandedSidebar) {
+              // Modo colapsado con Popover Flotante (solo escritorio)
               const firstSub = visibleSubs[0];
               const isGroupActive = hasActiveChild || activeSubmodule === firstSub.id;
               const isHovered = hoveredGroupId === group.id;
@@ -2360,16 +2429,13 @@ export default function App() {
                   onMouseEnter={() => setHoveredGroupId(group.id)}
                   onMouseLeave={() => setHoveredGroupId(null)}
                 >
-                  {/* Píldora blanca en borde izquierdo para el ícono activo */}
                   {isGroupActive && (
                     <span className="absolute -left-2 top-1/2 -translate-y-1/2 w-1.5 h-7 bg-white rounded-r-full shadow-sm z-10" />
                   )}
 
                   <button
                     type="button"
-                    onClick={() => {
-                      setActiveSubmodule(firstSub.id);
-                    }}
+                    onClick={() => navigateToSubmodule(firstSub.id)}
                     style={{
                       backgroundColor: isGroupActive ? primaryColor : undefined,
                     }}
@@ -2382,14 +2448,12 @@ export default function App() {
                     <GroupIcon className="w-7 h-7" />
                   </button>
 
-                  {/* FLYOUT POPOVER FLOTANTE (Exacto a la referencia del usuario) */}
                   {isHovered && (
                     <div 
                       className="absolute left-full top-0 ml-3 z-50 w-64 bg-white dark:bg-slate-900 rounded-2xl shadow-2xl border border-slate-200/90 dark:border-slate-800 p-4 animate-in fade-in zoom-in-95 duration-100 select-text"
                       onMouseEnter={() => setHoveredGroupId(group.id)}
                       onMouseLeave={() => setHoveredGroupId(null)}
                     >
-                      {/* Cabecera con ícono y nombre del módulo */}
                       <div className="flex items-center gap-3 pb-3 mb-3 border-b border-slate-100 dark:border-slate-800">
                         <GroupIcon className="w-5 h-5 shrink-0" style={{ color: primaryColor }} />
                         <span className="font-bold text-slate-800 dark:text-white text-sm tracking-tight">
@@ -2397,7 +2461,6 @@ export default function App() {
                         </span>
                       </div>
 
-                      {/* Lista de opciones con línea vertical guía adaptativa al color primario */}
                       <div className="border-l-2 pl-2.5 space-y-1" style={{ borderColor: primaryColor }}>
                         {visibleSubs.map((sub) => {
                           const isSubActive = activeSubmodule === sub.id;
@@ -2405,10 +2468,7 @@ export default function App() {
                             <button
                               key={sub.id}
                               type="button"
-                              onClick={() => {
-                                setActiveSubmodule(sub.id);
-                                setHoveredGroupId(null);
-                              }}
+                              onClick={() => navigateToSubmodule(sub.id)}
                               style={{
                                 color: isSubActive ? primaryColor : undefined,
                               }}
@@ -2430,7 +2490,6 @@ export default function App() {
               );
             }
 
-            // Modo expandido (w-72) - Diseño idéntico a la referencia del usuario (media_1795494656290_306eb064.png)
             if (isSingleSub) {
               const sub = visibleSubs[0];
               const isSubActive = activeSubmodule === sub.id;
@@ -2438,7 +2497,7 @@ export default function App() {
                 <button
                   key={group.id}
                   type="button"
-                  onClick={() => setActiveSubmodule(sub.id)}
+                  onClick={() => navigateToSubmodule(sub.id)}
                   className={`w-full flex items-center justify-between px-3.5 py-2.5 rounded-xl text-sm transition ${
                     isSubActive
                       ? 'bg-white/15 text-white font-semibold shadow-2xs'
@@ -2481,7 +2540,7 @@ export default function App() {
                         <button
                           key={sub.id}
                           type="button"
-                          onClick={() => setActiveSubmodule(sub.id)}
+                          onClick={() => navigateToSubmodule(sub.id)}
                           className={`w-full flex items-center justify-between py-1.5 px-2 rounded-lg text-[13px] transition text-left ${
                             isSubActive
                               ? 'font-bold text-white'
@@ -2517,12 +2576,15 @@ export default function App() {
         </nav>
 
         {/* Footer del Sidebar */}
-        <div className={`p-4 border-t border-white/10 flex items-center ${sidebarOpen ? 'justify-between' : 'justify-center'} text-xs text-teal-100/80`}>
-          {sidebarOpen ? (
+        <div className={`p-4 border-t border-white/10 flex items-center ${isExpandedSidebar ? 'justify-between' : 'justify-center'} text-xs text-teal-100/80`}>
+          {isExpandedSidebar ? (
             <>
               <span className="font-semibold">© 2026 Addons</span>
               <button
-                onClick={() => setShowLoginModal(true)}
+                onClick={() => {
+                  setMobileMenuOpen(false);
+                  setShowLoginModal(true);
+                }}
                 title="Cambiar usuario o cerrar sesión"
                 className="p-1.5 hover:bg-white/10 rounded-lg transition text-white"
               >
@@ -2536,39 +2598,51 @@ export default function App() {
       </aside>
 
       {/* ÁREA DE CONTENIDO */}
-      <div className="flex-1 flex flex-col min-w-0">
-        {/* HEADER SUPERIOR CON TOGGLE HAMBURGUESA IDÉNTICO A LA REFERENCIA */}
-        <header className="h-16 bg-white dark:bg-slate-900 border-b border-slate-200 dark:border-slate-800 px-6 flex items-center justify-between gap-4 sticky top-0 z-20 shadow-xs transition-colors duration-150">
-          <div className="flex items-center gap-3">
-            {/* Botón Hamburguesa que colapsa / expande el menú */}
+      <div className="flex-1 flex flex-col min-w-0 w-full">
+        {/* HEADER SUPERIOR RESPONSIVE CON BOTÓN APP PWA */}
+        <header className="h-14 sm:h-16 bg-white dark:bg-slate-900 border-b border-slate-200 dark:border-slate-800 px-3 sm:px-6 flex items-center justify-between gap-2 sm:gap-4 sticky top-0 z-20 shadow-xs transition-colors duration-150">
+          <div className="flex items-center gap-2 sm:gap-3 min-w-0">
+            {/* Botón Hamburguesa: Drawer en móvil / Colapso en escritorio */}
             <button
               type="button"
-              onClick={() => setSidebarOpen(!sidebarOpen)}
-              title={sidebarOpen ? "Colapsar a íconos" : "Expandir menú completo"}
-              className="p-2 rounded-xl text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-slate-800 transition flex items-center justify-center"
+              onClick={() => {
+                if (typeof window !== 'undefined' && window.innerWidth < 768) {
+                  setMobileMenuOpen((prev) => !prev);
+                } else {
+                  setSidebarOpen((prev) => !prev);
+                }
+              }}
+              title="Menú de navegación"
+              className="p-2 rounded-xl text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-slate-800 transition flex items-center justify-center shrink-0"
             >
               <Menu className="w-5 h-5" />
             </button>
 
-            <span className="text-slate-500 dark:text-slate-400 font-medium text-sm flex items-center gap-2">
-              <span>{activeModuleGroup.label}</span>
-              {activeSubmoduleMeta.label !== activeModuleGroup.label && (
+            <span className="text-slate-500 dark:text-slate-400 font-medium text-xs sm:text-sm flex items-center gap-1.5 sm:gap-2 min-w-0 truncate">
+              <span className="hidden sm:inline">{activeModuleGroup.label}</span>
+              {activeSubmoduleMeta.label !== activeModuleGroup.label ? (
                 <>
-                  <span>/</span>
-                  <span className="text-slate-800 dark:text-white font-bold">{activeSubmoduleMeta.label}</span>
+                  <span className="hidden sm:inline">/</span>
+                  <span className="text-slate-800 dark:text-white font-bold truncate max-w-[115px] sm:max-w-none">
+                    {activeSubmoduleMeta.label}
+                  </span>
                 </>
+              ) : (
+                <span className="sm:hidden text-slate-800 dark:text-white font-bold truncate">
+                  {activeModuleGroup.label}
+                </span>
               )}
             </span>
           </div>
 
-          <div className="flex items-center gap-2.5">
-            {/* Selector de Sucursal (Posicionado a la izquierda de la paleta según referencia) */}
-            <div className="flex items-center gap-2 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg px-3 py-1.5 text-xs">
-              <Building2 className="w-3.5 h-3.5 text-[#0d828a] dark:text-teal-400" />
+          <div className="flex items-center gap-1.5 sm:gap-2.5 shrink-0">
+            {/* Selector de Sucursal compacto en móvil */}
+            <div className="flex items-center gap-1.5 sm:gap-2 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg px-2 sm:px-3 py-1.5 text-xs max-w-[122px] sm:max-w-[230px]">
+              <Building2 className="w-3.5 h-3.5 text-[#0d828a] dark:text-teal-400 shrink-0" />
               <select
                 value={selectedBranchId}
                 onChange={(e) => setSelectedBranchId(e.target.value)}
-                className="bg-transparent font-medium text-slate-700 dark:text-slate-200 focus:outline-none cursor-pointer"
+                className="w-full truncate bg-transparent font-medium text-slate-700 dark:text-slate-200 focus:outline-none cursor-pointer text-[11px] sm:text-xs"
               >
                 <option value="all" className="dark:bg-slate-800">Todas las sucursales</option>
                 {branches.map((b) => (
@@ -2579,11 +2653,91 @@ export default function App() {
               </select>
             </div>
 
-            {/* Popover de Personalización de Tema e Interfaz (Exacto a media_1795489972564_d5bf2544.jpg) */}
+            {/* Botón Instalar App (PWA) con Popover estilo Referencia */}
             <div className="relative">
               <button
                 type="button"
-                onClick={() => setShowThemePopover(!showThemePopover)}
+                onClick={() => {
+                  setShowInstallPopover((prev) => !prev);
+                  setShowThemePopover(false);
+                }}
+                title={isStandaloneApp ? 'App instalada' : 'Instalar versión App en tu teléfono o PC'}
+                className="relative p-1.5 rounded-lg text-slate-500 hover:text-slate-800 dark:text-slate-400 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-slate-800 transition flex items-center justify-center"
+                style={{ color: showInstallPopover || !isStandaloneApp ? primaryColor : undefined }}
+              >
+                <Smartphone className="w-4 h-4" />
+                {!isStandaloneApp && (
+                  <span className="absolute top-0.5 right-0.5 w-2 h-2 rounded-full bg-rose-500 ring-2 ring-white dark:ring-slate-900" />
+                )}
+              </button>
+
+              {showInstallPopover && (
+                <div className="fixed sm:absolute right-3 sm:right-0 top-15 sm:top-full sm:mt-2 z-50 w-72 sm:w-80 bg-white dark:bg-slate-900 rounded-2xl shadow-2xl border border-slate-200/90 dark:border-slate-800 p-4 animate-in fade-in zoom-in-95 duration-100 text-slate-800 dark:text-white">
+                  <div className="flex items-start gap-3">
+                    <img
+                      src="/icon-192.png"
+                      alt="Addons Veterinaria"
+                      className="w-11 h-11 rounded-xl shrink-0 shadow-xs border border-slate-200 dark:border-slate-700"
+                    />
+                    <div className="min-w-0 flex-1">
+                      <div className="font-bold text-sm text-slate-900 dark:text-white leading-tight">
+                        Addons Veterinaria
+                      </div>
+                      <div className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
+                        Instálala como una app más
+                      </div>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => setShowInstallPopover(false)}
+                      className="p-1 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200"
+                    >
+                      <X className="w-4 h-4" />
+                    </button>
+                  </div>
+
+                  <p className="text-xs text-slate-600 dark:text-slate-300 mt-3 leading-relaxed">
+                    Ábrela desde el escritorio o la pantalla de inicio de tu teléfono, en su propia ventana y más rápido.
+                  </p>
+
+                  {isStandaloneApp ? (
+                    <div className="mt-3 px-3 py-2 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-700 text-xs font-semibold flex items-center gap-2">
+                      <CheckCircle2 className="w-4 h-4 shrink-0" />
+                      Ya estás usando la App instalada
+                    </div>
+                  ) : deferredInstallPrompt ? (
+                    <button
+                      type="button"
+                      onClick={handleTriggerPwaInstall}
+                      className="mt-3 w-full py-2.5 px-4 rounded-xl bg-[#0d828a] hover:bg-[#0b6e75] text-white font-bold text-xs flex items-center justify-center gap-2 shadow-sm transition"
+                    >
+                      <Download className="w-4 h-4" />
+                      Instalar App
+                    </button>
+                  ) : isIosDevice ? (
+                    <div className="mt-3 p-2.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-[11px] text-slate-600 dark:text-slate-300 space-y-1">
+                      <div className="font-bold text-slate-800 dark:text-white">Cómo instalar en iPhone / iPad:</div>
+                      <div>1. Toca el botón <strong>Compartir</strong> en la barra de Safari.</div>
+                      <div>2. Selecciona <strong>&ldquo;Agregar a pantalla de inicio&rdquo;</strong>.</div>
+                    </div>
+                  ) : (
+                    <div className="mt-3 p-2.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-[11px] text-slate-600 dark:text-slate-300 space-y-1">
+                      <div className="font-bold text-slate-800 dark:text-white">Instalar desde el navegador:</div>
+                      <div>Abre el menú del navegador (<strong>⋮</strong>) y toca <strong>&ldquo;Instalar aplicación&rdquo;</strong> o <strong>&ldquo;Agregar a pantalla principal&rdquo;</strong>.</div>
+                    </div>
+                  )}
+                </div>
+              )}
+            </div>
+
+            {/* Popover de Personalización de Tema e Interfaz */}
+            <div className="relative">
+              <button
+                type="button"
+                onClick={() => {
+                  setShowThemePopover(!showThemePopover);
+                  setShowInstallPopover(false);
+                }}
                 title="Personalizar Tema y Menú"
                 className="p-1.5 rounded-lg text-slate-500 hover:text-slate-800 dark:text-slate-400 dark:hover:text-white transition flex items-center justify-center"
                 style={{ color: showThemePopover ? primaryColor : undefined }}
@@ -2800,7 +2954,7 @@ export default function App() {
         )}
 
         {/* CUERPO PRINCIPAL */}
-        <main className="p-6 space-y-6 flex-1 overflow-y-auto">
+        <main className="p-3 sm:p-6 space-y-5 sm:space-y-6 flex-1 overflow-y-auto overflow-x-hidden">
           {/* VERIFICACIÓN DE RESTRICCIÓN DE ACCESO POR ROL */}
           {!isSubmoduleAllowed(activeSubmodule) ? (
             <div className="max-w-md mx-auto my-16 p-8 bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 text-center shadow-lg animate-in fade-in zoom-in-95">
@@ -3179,7 +3333,7 @@ export default function App() {
                         <h3 className="text-sm font-bold text-slate-600 dark:text-slate-300 tracking-wide">
                           {section.title}
                         </h3>
-                        <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4">
+                        <div className="grid grid-cols-2 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-3 sm:gap-4">
                           {section.tiles.map((tile) => {
                             const TileIcon = tile.icon;
                             return (
@@ -3190,20 +3344,20 @@ export default function App() {
                                   setActiveSubmodule(tile.subId);
                                   setTableSearch('');
                                 }}
-                                className={`group relative ${tile.colorClass} text-white rounded-2xl p-6 min-h-[152px] flex flex-col items-center justify-center text-center shadow-sm hover:shadow-lg hover:-translate-y-0.5 active:translate-y-0 transition-all duration-150 cursor-pointer overflow-hidden`}
+                                className={`group relative ${tile.colorClass} text-white rounded-2xl p-4 sm:p-6 min-h-[126px] sm:min-h-[152px] flex flex-col items-center justify-center text-center shadow-sm hover:shadow-lg hover:-translate-y-0.5 active:translate-y-0 transition-all duration-150 cursor-pointer overflow-hidden`}
                               >
                                 {tile.badge && (
-                                  <span className="absolute top-3 right-3 px-2 py-0.5 rounded-full bg-white/20 backdrop-blur-xs text-[10px] font-bold tracking-wide">
+                                  <span className="absolute top-2.5 right-2.5 px-2 py-0.5 rounded-full bg-white/20 backdrop-blur-xs text-[10px] font-bold tracking-wide">
                                     {tile.badge}
                                   </span>
                                 )}
-                                <div className="w-12 h-12 rounded-2xl bg-white/15 group-hover:bg-white/25 flex items-center justify-center mb-3 transition">
-                                  <TileIcon className="w-6 h-6 text-white" />
+                                <div className="w-10 h-10 sm:w-12 sm:h-12 rounded-2xl bg-white/15 group-hover:bg-white/25 flex items-center justify-center mb-2 sm:mb-3 transition">
+                                  <TileIcon className="w-5 h-5 sm:w-6 sm:h-6 text-white" />
                                 </div>
-                                <div className="font-bold text-base leading-snug">
+                                <div className="font-bold text-sm sm:text-base leading-snug">
                                   {tile.title}
                                 </div>
-                                <div className="text-xs text-white/85 mt-1 leading-relaxed max-w-[230px]">
+                                <div className="text-[11px] sm:text-xs text-white/85 mt-1 leading-relaxed max-w-[230px]">
                                   {tile.subtitle}
                                 </div>
                               </button>
